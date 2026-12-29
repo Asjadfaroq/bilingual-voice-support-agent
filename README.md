@@ -25,8 +25,7 @@ It runs on LiveKit Agents with ElevenLabs for speech in both directions, Claude 
 
 Design decisions and the measurements behind them are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
-<!-- DEMO VIDEO: replace the next line with the link to the demo video. -->
-**Demo video:** link coming soon.
+**Demo video:** [6-minute walkthrough, English and Arabic calls](https://youtu.be/-Ntf4ujX-fI)
 
 ## Architecture
 
