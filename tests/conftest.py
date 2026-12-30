@@ -94,14 +94,24 @@ def make_call_resources(crm: HubSpotClient, embed: TextEmbedder) -> CallResource
     )
 
 
+class FakeSpeech:
+    """What the tools read from LiveKit's SpeechHandle: whether the caller cut the speech off."""
+
+    def __init__(self) -> None:
+        self.interrupted = False
+
+
 class FakeSession:
     def __init__(self) -> None:
         self.history = ChatContext.empty()
         self.spoken: list[str] = []
+        self.speeches: list[FakeSpeech] = []
 
-    def say(self, text: str) -> None:
+    def say(self, text: str) -> FakeSpeech:
         self.spoken.append(text)
         self.history.add_message(role="assistant", content=text)
+        self.speeches.append(FakeSpeech())
+        return self.speeches[-1]
 
 
 class FakeRunContext:

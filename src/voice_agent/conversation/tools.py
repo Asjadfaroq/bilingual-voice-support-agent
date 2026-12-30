@@ -41,6 +41,7 @@ def say_read_back(
     read_back: str,
     perform: PerformWrite,
     spoken_phrase: str = "",
+    is_second_read_back: bool = False,
 ) -> str | None:
     # Spoken here rather than by the LLM, so the caller hears exactly what will be saved; the
     # model's phrase inside it must already be in the caller's language.
@@ -49,8 +50,10 @@ def say_read_back(
     if not phrase_in_language(spoken_phrase, language, resources.reply_language_min_letters):
         return say.PHRASE_IN_OTHER_LANGUAGE.format(language=LANGUAGE_NAMES[language])
     history = context.session.history
-    resources.call.pending_write = propose_write(kind, read_back, perform, history)
-    context.session.say(read_back)
+    speech = context.session.say(read_back)
+    resources.call.pending_write = propose_write(
+        kind, read_back, perform, history, speech, is_second_read_back
+    )
     return None
 
 
@@ -119,9 +122,10 @@ async def find_or_create_contact(
 
 
 @function_tool
-async def record_caller_answer(context: RunContext[CallResources]) -> str:
+async def record_caller_answer(context: RunContext[CallResources]) -> str | None:
     """Pass on the caller's answer to the read-back you just gave, whether it was yes, no or
-    anything else. The request is saved only if the answer is a clear yes."""
+    anything else. The request is saved only if the answer is a clear yes to a read-back the
+    caller heard in full; a yes spoken over it makes the tool say the read-back again."""
     call = context.userdata.call
     pending = call.pending_write
     with tracer.start_as_current_span("confirmation_decision") as span:
@@ -135,6 +139,11 @@ async def record_caller_answer(context: RunContext[CallResources]) -> str:
             return say.CRM_UNAVAILABLE
         span.set_attribute("voice_agent.confirmation.decision", result.decision)
         span.set_attribute("voice_agent.confirmation.caller_answer", result.caller_answer or "")
+    if pending is not None and result.decision == "read_back_again":
+        # Asked again from here, so only the caller's answer after this read-back counts.
+        return say_read_back(
+            context, pending.kind, pending.read_back, pending.perform, is_second_read_back=True
+        )
     if result.pending_resolved:
         call.pending_write = None
     return result.reply_for_llm
